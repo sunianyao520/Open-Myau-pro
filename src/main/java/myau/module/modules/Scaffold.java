@@ -524,7 +524,7 @@ public class Scaffold extends Module {
                     boolean skipPlace = false;
                     if (this.rotationMode.getValue() == 4) {
                         if (this.placeDelay <= 0) {
-                            this.placeDelay = RandomUtil.nextInt(MIN_PLACE_DELAY, MAX_PLACE_DELAY);
+                            this.placeDelay = MIN_PLACE_DELAY + (int) (Math.random() * (MAX_PLACE_DELAY - MIN_PLACE_DELAY + 1));
                         }
                         this.placeDelay--;
                         if (this.placeDelay > 0) {
