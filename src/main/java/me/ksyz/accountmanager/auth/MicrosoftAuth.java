@@ -55,13 +55,13 @@ public final class MicrosoftAuth {
                     .setSSLSocketFactory(sf)
                     .build();
         } catch (Exception ignored) {
-            //
+            // 证书初始化失败，退回默认客户端
         }
 
         return HttpClients.createDefault();
     }
 
-    // A reusable Apache HTTP request config
+    // 共用请求配置
     private static final RequestConfig REQUEST_CONFIG = RequestConfig
             .custom()
             .setConnectionRequestTimeout(30_000)
@@ -69,16 +69,16 @@ public final class MicrosoftAuth {
             .setSocketTimeout(30_000)
             .build();
 
-    // Account Manager
+    // Azure 应用 ID
     public static String CLIENT_ID = "42a60a84-599d-44b2-a7c6-b00cdef1d6a2";
     public static String SCOPE = "XboxLive.signin XboxLive.offline_access";
 
-    // 25565 + 10
+    // 25565 + 10，避开 MC 端口
     private static final int PORT = 25575;
 
     public static URI getMSAuthLink(String state) {
         try {
-            // Build a Microsoft login url
+            // 拼登录页地址
             URIBuilder uriBuilder = new URIBuilder("https://login.live.com/oauth20_authorize.srf")
                     .addParameter("client_id", CLIENT_ID)
                     .addParameter("response_type", "code")
@@ -95,18 +95,18 @@ public final class MicrosoftAuth {
     public static CompletableFuture<String> acquireMSAuthCode(String state, Executor executor) {
         return CompletableFuture.supplyAsync(() -> {
             try {
-                // Prepare a temporary HTTP server we can listen for the OAuth2 callback on
+                // 临时 HTTP 服务，等 OAuth 回调
                 HttpServer server = HttpServer.create(
                         new InetSocketAddress(PORT), 0
                 );
 
-                // Track when a request has been handled
+                // 等回调计数
                 CountDownLatch latch = new CountDownLatch(1);
                 AtomicReference<String> authCode = new AtomicReference<>(null),
                         errorMsg = new AtomicReference<>(null);
 
                 server.createContext("/callback", exchange -> {
-                    // Parse the query parameters
+                    // 查询串转键值对
                     Map<String, String> query = URLEncodedUtils
                             .parse(
                                     exchange.getRequestURI().toString().replaceAll("/callback\\?", ""),
@@ -115,21 +115,21 @@ public final class MicrosoftAuth {
                             .stream()
                             .collect(Collectors.toMap(NameValuePair::getName, NameValuePair::getValue));
 
-                    // Check the returned parameter values
+                    // 核对回调参数
                     if (!state.equals(query.get("state"))) {
-                        // The "state" does not match what we sent
+                        // state 不匹配，不是本次请求
                         errorMsg.set(
                                 String.format("State mismatch! Expected '%s' but got '%s'.", state, query.get("state"))
                         );
                     } else if (query.containsKey("code")) {
-                        // Successfully matched the auth code
+                        // 拿到授权码
                         authCode.set(query.get("code"));
                     } else if (query.containsKey("error")) {
-                        // Otherwise, try to find an error description
+                        // 没码，记下错误
                         errorMsg.set(String.format("%s: %s", query.get("error"), query.get("error_description")));
                     }
 
-                    // Send a response informing that the browser may now be closed
+                    // 返回页给浏览器
                     InputStream stream = MicrosoftAuth.class.getResourceAsStream("/callback.html");
                     byte[] response = stream != null ? IOUtils.toByteArray(stream) : new byte[0];
                     exchange.getResponseHeaders().add("Content-Type", "text/html");
@@ -137,27 +137,27 @@ public final class MicrosoftAuth {
                     exchange.getResponseBody().write(response);
                     exchange.getResponseBody().close();
 
-                    // Let the caller thread know that the request has been handled
+                    // 回调结束
                     latch.countDown();
                 });
 
                 try {
-                    // Start the HTTP server (http://localhost:25575/callback)
+                    // 起服务
                     server.start();
 
-                    // Wait for the server to stop and return the auth code
+                    // 等回调
                     latch.await();
 
-                    // If present, return
+                    // 取授权码
                     return Optional.ofNullable(authCode.get())
                             .filter(code -> !StringUtils.isBlank(code))
-                            // Otherwise, throw an exception with the error description (if present)
+                            // 没码就抛错误
                             .orElseThrow(() -> new Exception(
                                     Optional.ofNullable(errorMsg.get())
                                             .orElse("There was no auth code or error description present.")
                             ));
                 } finally {
-                    // Always release the server
+                    // 无论如何都关服务
                     server.stop(2);
                 }
             } catch (InterruptedException e) {
@@ -171,7 +171,7 @@ public final class MicrosoftAuth {
     public static CompletableFuture<Map<String, String>> acquireMSAccessTokens(String authCode, Executor executor) {
         return CompletableFuture.supplyAsync(() -> {
             try (CloseableHttpClient client = createTrustedHttpClient()) {
-                // Build a new HTTP request
+                // 新建请求
                 HttpPost request = new HttpPost(URI.create("https://login.live.com/oauth20_token.srf"));
                 request.setConfig(REQUEST_CONFIG);
                 request.setHeader("Content-Type", "application/x-www-form-urlencoded");
@@ -180,7 +180,7 @@ public final class MicrosoftAuth {
                                 new BasicNameValuePair("client_id", CLIENT_ID),
                                 new BasicNameValuePair("grant_type", "authorization_code"),
                                 new BasicNameValuePair("code", authCode),
-                                // We must provide the exact redirect URI that was used to obtain the auth code
+                                // redirect_uri 必须与拿码时一致
                                 new BasicNameValuePair(
                                         "redirect_uri", String.format("http://localhost:%d/callback", PORT)
                                 )
@@ -188,10 +188,10 @@ public final class MicrosoftAuth {
                         "UTF-8"
                 ));
 
-                // Send the request on the HTTP client
+                // 发送请求
                 HttpResponse res = client.execute(request);
 
-                // Attempt to parse the response body as JSON and extract the access and refresh tokens
+                // 解析 JSON，取两个 token
                 JsonObject json = new JsonParser().parse(EntityUtils.toString(res.getEntity())).getAsJsonObject();
                 String accessToken = Optional.ofNullable(json.get("access_token"))
                         .map(JsonElement::getAsString)
@@ -208,7 +208,7 @@ public final class MicrosoftAuth {
                                 "There was no Microsoft refresh token or error description present."
                         ));
 
-                // Return an immutable mapping of the access and refresh tokens
+                // 打包返回
                 Map<String, String> result = new HashMap<>();
                 result.put("access_token", accessToken);
                 result.put("refresh_token", refreshToken);
@@ -224,7 +224,7 @@ public final class MicrosoftAuth {
     public static CompletableFuture<Map<String, String>> refreshMSAccessTokens(String msToken, Executor executor) {
         return CompletableFuture.supplyAsync(() -> {
             try (CloseableHttpClient client = createTrustedHttpClient()) {
-                // Build a new HTTP request
+                // 新建请求
                 HttpPost request = new HttpPost(URI.create("https://login.live.com/oauth20_token.srf"));
                 request.setConfig(REQUEST_CONFIG);
                 request.setHeader("Content-Type", "application/x-www-form-urlencoded");
@@ -233,7 +233,7 @@ public final class MicrosoftAuth {
                                 new BasicNameValuePair("client_id", CLIENT_ID),
                                 new BasicNameValuePair("grant_type", "refresh_token"),
                                 new BasicNameValuePair("refresh_token", msToken),
-                                // We must provide the exact redirect URI that was used to obtain the auth code
+                                // redirect_uri 与拿码时一致
                                 CLIENT_ID.equals("00000000402b5328") ? new BasicNameValuePair(
                                         "scope", SCOPE
                                 ) : new BasicNameValuePair(
@@ -243,10 +243,10 @@ public final class MicrosoftAuth {
                         "UTF-8"
                 ));
 
-                // Send the request on the HTTP client
+                // 发送
                 HttpResponse res = client.execute(request);
 
-                // Attempt to parse the response body as JSON and extract the access and refresh tokens
+                // 解析 JSON，取两个 token
                 JsonObject json = new JsonParser().parse(EntityUtils.toString(res.getEntity())).getAsJsonObject();
                 String accessToken = Optional.ofNullable(json.get("access_token"))
                         .map(JsonElement::getAsString)
@@ -263,7 +263,7 @@ public final class MicrosoftAuth {
                                 "There was no Microsoft refresh token or error description present."
                         ));
 
-                // Return an immutable mapping of the access and refresh tokens
+                // 打包返回
                 Map<String, String> result = new HashMap<>();
                 result.put("access_token", accessToken);
                 result.put("refresh_token", refreshToken);
@@ -279,7 +279,7 @@ public final class MicrosoftAuth {
     public static CompletableFuture<String> acquireXboxAccessToken(String accessToken, Executor executor) {
         return CompletableFuture.supplyAsync(() -> {
             try (CloseableHttpClient client = createTrustedHttpClient()) {
-                // Build a new HTTP request
+                // 新建请求
                 HttpPost request = new HttpPost(URI.create("https://user.auth.xboxlive.com/user/authenticate"));
                 JsonObject entity = new JsonObject();
                 JsonObject properties = new JsonObject();
@@ -293,18 +293,18 @@ public final class MicrosoftAuth {
                 request.setHeader("Content-Type", "application/json");
                 request.setEntity(new StringEntity(entity.toString()));
 
-                // Send the request on the HTTP client
+                // 发送
                 HttpResponse res = client.execute(request);
 
-                // Attempt to parse the response body as JSON and extract the access token
+                // 解析 JSON，取 token
                 JsonObject json = res.getStatusLine().getStatusCode() == 200
                         ? new JsonParser().parse(EntityUtils.toString(res.getEntity())).getAsJsonObject()
                         : new JsonObject();
-                // If present, return
+                        // 直接返回
                 return Optional.ofNullable(json.get("Token"))
                         .map(JsonElement::getAsString)
                         .filter(token -> !StringUtils.isBlank(token))
-                        // Otherwise, throw an exception with the error description (if present)
+                        // 失败抛错误
                         .orElseThrow(() -> new Exception(json.has("XErr") ?
                                 String.format("%s: %s", json.get("XErr").getAsString(), json.get("Message").getAsString()) :
                                 "There was no access token or error description present."
@@ -320,7 +320,7 @@ public final class MicrosoftAuth {
     public static CompletableFuture<Map<String, String>> acquireXboxXstsToken(String accessToken, Executor executor) {
         return CompletableFuture.supplyAsync(() -> {
             try (CloseableHttpClient client = createTrustedHttpClient()) {
-                // Build a new HTTP request
+                // 新建请求
                 HttpPost request = new HttpPost("https://xsts.auth.xboxlive.com/xsts/authorize");
                 JsonObject entity = new JsonObject();
                 JsonObject properties = new JsonObject();
@@ -335,31 +335,31 @@ public final class MicrosoftAuth {
                 request.setHeader("Content-Type", "application/json");
                 request.setEntity(new StringEntity(entity.toString()));
 
-                // Send the request on the HTTP client
+                // 发送
                 HttpResponse res = client.execute(request);
 
-                // Attempt to parse the response body as JSON and extract the access token and user hash
+                // 解析 JSON，取 token 和 uhs
                 JsonObject json = res.getStatusLine().getStatusCode() == 200
                         ? new JsonParser().parse(EntityUtils.toString(res.getEntity())).getAsJsonObject()
                         : new JsonObject();
                 return Optional.ofNullable(json.get("Token"))
                         .map(JsonElement::getAsString)
                         .filter(token -> !StringUtils.isBlank(token))
-                        // If present, extract the user hash and return
+                        // 取 uhs
                         .map(token -> {
-                            // Extract the user hash
+                            // uhs 在 DisplayClaims.xui[0].uhs
                             String uhs = json.get("DisplayClaims").getAsJsonObject()
                                     .get("xui").getAsJsonArray()
                                     .get(0).getAsJsonObject()
                                     .get("uhs").getAsString();
 
-                            // Return an immutable mapping of the token and user hash
+                            // 打包返回
                             Map<String, String> result = new HashMap<>();
                             result.put("Token", token);
                             result.put("uhs", uhs);
                             return result;
                         })
-                        // Otherwise, throw an exception with the error description (if present)
+                        // 失败抛错误
                         .orElseThrow(() -> new Exception(json.has("XErr") ?
                                 String.format("%s: %s", json.get("XErr").getAsString(), json.get("Message").getAsString()) :
                                 "There was no access token or error description present."
@@ -375,7 +375,7 @@ public final class MicrosoftAuth {
     public static CompletableFuture<String> acquireMCAccessToken(String xstsToken, String userHash, Executor executor) {
         return CompletableFuture.supplyAsync(() -> {
             try (CloseableHttpClient client = createTrustedHttpClient()) {
-                // Build a new HTTP request
+                // 新建请求
                 HttpPost request = new HttpPost(URI.create("https://api.minecraftservices.com/authentication/login_with_xbox"));
                 request.setConfig(REQUEST_CONFIG);
                 request.setHeader("Content-Type", "application/json");
@@ -383,17 +383,17 @@ public final class MicrosoftAuth {
                         String.format("{\"identityToken\": \"XBL3.0 x=%s;%s\"}", userHash, xstsToken)
                 ));
 
-                // Send the request on the HTTP client
+                // 发送
                 HttpResponse res = client.execute(request);
 
-                // Attempt to parse the response body as JSON and extract the access token
+                // 解析 JSON，取 token
                 JsonObject json = new JsonParser().parse(EntityUtils.toString(res.getEntity())).getAsJsonObject();
 
-                // If present, return
+                        // 直接返回
                 return Optional.ofNullable(json.get("access_token"))
                         .map(JsonElement::getAsString)
                         .filter(token -> !StringUtils.isBlank(token))
-                        // Otherwise, throw an exception with the error description (if present)
+                        // 失败抛错误
                         .orElseThrow(() -> new Exception(json.has("error") ?
                                 String.format("%s: %s", json.get("error").getAsString(), json.get("errorMessage").getAsString()) :
                                 "There was no access token or error description present."
@@ -409,27 +409,27 @@ public final class MicrosoftAuth {
     public static CompletableFuture<Session> login(String mcToken, Executor executor) {
         return CompletableFuture.supplyAsync(() -> {
             try (CloseableHttpClient client = createTrustedHttpClient()) {
-                // Build a new HTTP request
+                // 查 profile
                 HttpGet request = new HttpGet(URI.create("https://api.minecraftservices.com/minecraft/profile"));
                 request.setConfig(REQUEST_CONFIG);
                 request.setHeader("Authorization", "Bearer " + mcToken);
 
-                // Send the request on the HTTP client
+                // 发送
                 HttpResponse res = client.execute(request);
 
-                // Attempt to parse the response body as JSON and extract the profile
+                // 解析 JSON，取 profile
                 JsonObject json = new JsonParser().parse(EntityUtils.toString(res.getEntity())).getAsJsonObject();
                 return Optional.ofNullable(json.get("id"))
                         .map(JsonElement::getAsString)
                         .filter(uuid -> !StringUtils.isBlank(uuid))
-                        // If present, build a new session and return
+                        // 拼 Session
                         .map(uuid -> new Session(
                                 json.get("name").getAsString(),
                                 uuid,
                                 mcToken,
                                 Session.Type.MOJANG.toString()
                         ))
-                        // Otherwise, throw an exception with the error description (if present)
+                        // 失败抛错误
                         .orElseThrow(() -> new Exception(json.has("error") ?
                                 String.format("%s: %s", json.get("error").getAsString(), json.get("errorMessage").getAsString()) :
                                 "There was no profile or error description present."

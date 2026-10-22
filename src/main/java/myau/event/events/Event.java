@@ -1,8 +1,7 @@
 package myau.event.events;
 
 /**
- * The most basic form of an event.
- * You have to implement this interface in order for the EventAPI to recognize the event.
+ * 事件根接口，事件都实现它。
  *
  * @author DarkMagician6
  * @since July 30, 2013

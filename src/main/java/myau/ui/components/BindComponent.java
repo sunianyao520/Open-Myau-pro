@@ -4,6 +4,7 @@ import myau.Myau;
 import myau.module.modules.GuiModule;
 import myau.module.modules.HUD;
 import myau.ui.Component;
+import myau.ui.Lang;
 import myau.ui.dataset.BindStage;
 import myau.util.KeyBindUtil;
 import net.minecraft.client.Minecraft;
@@ -15,6 +16,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public class BindComponent implements Component {
     private boolean isBinding;
+    private static BindComponent escapeOwner;
     private final ModuleComponent parentModule;
     private int offsetY;
     private int x;
@@ -30,7 +32,7 @@ public class BindComponent implements Component {
     public void draw(AtomicInteger offset) {
         GL11.glPushMatrix();
         GL11.glScaled(0.5D, 0.5D, 0.5D);
-        String displayText = this.isBinding ? BindStage.binding : BindStage.bind + ": " + KeyBindUtil.getKeyName(this.parentModule.mod.getKey());
+        String displayText = this.isBinding ? Lang.t(BindStage.binding) : Lang.t(BindStage.bind) + ": " + KeyBindUtil.getKeyName(this.parentModule.mod.getKey());
         this.renderText(displayText, ((HUD) Myau.moduleManager.modules.get(HUD.class)).getColor(System.currentTimeMillis(), offset.get()).getRGB());
         GL11.glPopMatrix();
     }
@@ -50,11 +52,16 @@ public class BindComponent implements Component {
             
             if (button == 0) {
                 this.isBinding = false;
-                return;
-            }
+            } else {
             
-            this.parentModule.mod.setKey(keyIndex);
-            this.isBinding = false;
+                this.parentModule.mod.setKey(keyIndex);
+                this.isBinding = false;
+            }
+        }
+        if (this.isBinding) {
+            escapeOwner = this;
+        } else if (escapeOwner == this) {
+            escapeOwner = null;
         }
     }
 
@@ -67,11 +74,8 @@ public class BindComponent implements Component {
     public void keyTyped(char chatTyped, int keyCode) {
         if (this.isBinding) {
             if (keyCode == 1) {
-                this.isBinding = false;
-                return;
-            }
-            
-            if (keyCode == 11) { 
+                this.parentModule.mod.setKey(0);
+            } else if (keyCode == 11) {
                 if (this.parentModule.mod instanceof GuiModule) {
                     this.parentModule.mod.setKey(54);
                 } else {
@@ -82,7 +86,20 @@ public class BindComponent implements Component {
             }
 
             this.isBinding = false;
+            if (escapeOwner == this) {
+                escapeOwner = null;
+            }
         }
+    }
+
+    public static boolean consumeEscape(char typedChar, int key) {
+        BindComponent owner = escapeOwner;
+        if (owner == null) {
+            return false;
+        }
+        escapeOwner = null;
+        owner.keyTyped(typedChar, key);
+        return true;
     }
 
     @Override

@@ -7,7 +7,9 @@ import com.google.gson.JsonParser;
 import myau.Myau;
 import myau.module.Module;
 import myau.module.modules.*;
+import myau.ui.components.BindComponent;
 import myau.ui.components.CategoryComponent;
+import myau.ui.components.KeyPropertyComponent;
 import net.minecraft.client.gui.GuiScreen;
 import org.lwjgl.input.Mouse;
 
@@ -43,10 +45,12 @@ public class ClickGui extends GuiScreen {
         combatModules.add(Myau.moduleManager.getModule(MoreKB.class));
         combatModules.add(Myau.moduleManager.getModule(Refill.class));
         combatModules.add(Myau.moduleManager.getModule(HitSelect.class));
+        combatModules.add(Myau.moduleManager.getModule(HitFlick.class));
 
         List<Module> movementModules = new ArrayList<>();
         movementModules.add(Myau.moduleManager.getModule(AntiAFK.class));
         movementModules.add(Myau.moduleManager.getModule(Fly.class));
+        movementModules.add(Myau.moduleManager.getModule(AirStall.class));
         movementModules.add(Myau.moduleManager.getModule(Speed.class));
         movementModules.add(Myau.moduleManager.getModule(LongJump.class));
         movementModules.add(Myau.moduleManager.getModule(Sprint.class));
@@ -59,6 +63,7 @@ public class ClickGui extends GuiScreen {
         movementModules.add(Myau.moduleManager.getModule(Eagle.class));
         movementModules.add(Myau.moduleManager.getModule(NoJumpDelay.class));
         movementModules.add(Myau.moduleManager.getModule(AntiVoid.class));
+        movementModules.add(Myau.moduleManager.getModule(GodBridge.class));
 
         List<Module> renderModules = new ArrayList<>();
         renderModules.add(Myau.moduleManager.getModule(ESP.class));
@@ -67,6 +72,7 @@ public class ClickGui extends GuiScreen {
         renderModules.add(Myau.moduleManager.getModule(Tracers.class));
         renderModules.add(Myau.moduleManager.getModule(NameTags.class));
         renderModules.add(Myau.moduleManager.getModule(Xray.class));
+        renderModules.add(Myau.moduleManager.getModule(BetterChat.class));
         renderModules.add(Myau.moduleManager.getModule(TargetHUD.class));
         renderModules.add(Myau.moduleManager.getModule(Indicators.class));
         renderModules.add(Myau.moduleManager.getModule(BedESP.class));
@@ -74,10 +80,28 @@ public class ClickGui extends GuiScreen {
         renderModules.add(Myau.moduleManager.getModule(ViewClip.class));
         renderModules.add(Myau.moduleManager.getModule(NoHurtCam.class));
         renderModules.add(Myau.moduleManager.getModule(HUD.class));
+        renderModules.add(Myau.moduleManager.getModule(Fishcake.class));
         renderModules.add(Myau.moduleManager.getModule(GuiModule.class));
         renderModules.add(Myau.moduleManager.getModule(ChestESP.class));
         renderModules.add(Myau.moduleManager.getModule(Trajectories.class));
         renderModules.add(Myau.moduleManager.getModule(Radar.class));
+        renderModules.add(Myau.moduleManager.getModule(HitParticleEffects.class));
+        renderModules.add(Myau.moduleManager.getModule(TeamHealthDisplay.class));
+        renderModules.add(Myau.moduleManager.getModule(Arrows.class));
+        renderModules.add(Myau.moduleManager.getModule(BlockESP.class));
+        renderModules.add(Myau.moduleManager.getModule(BlockOverlay.class));
+        renderModules.add(Myau.moduleManager.getModule(BreakProgress.class));
+        renderModules.add(Myau.moduleManager.getModule(DamageTags.class));
+        renderModules.add(Myau.moduleManager.getModule(DamageTint.class));
+        renderModules.add(Myau.moduleManager.getModule(FallView.class));
+        renderModules.add(Myau.moduleManager.getModule(Freelook.class));
+        renderModules.add(Myau.moduleManager.getModule(Holdlook.class));
+        renderModules.add(Myau.moduleManager.getModule(ItemPhysics.class));
+        renderModules.add(Myau.moduleManager.getModule(MobESP.class));
+        renderModules.add(Myau.moduleManager.getModule(MotionBlur.class));
+        renderModules.add(Myau.moduleManager.getModule(PotionHUD.class));
+        renderModules.add(Myau.moduleManager.getModule(Saturation.class));
+        renderModules.add(Myau.moduleManager.getModule(TNTTimer.class));
 
         List<Module> playerModules = new ArrayList<>();
         playerModules.add(Myau.moduleManager.getModule(AutoHeal.class));
@@ -86,6 +110,7 @@ public class ClickGui extends GuiScreen {
         playerModules.add(Myau.moduleManager.getModule(InvManager.class));
         playerModules.add(Myau.moduleManager.getModule(InvWalk.class));
         playerModules.add(Myau.moduleManager.getModule(Scaffold.class));
+        playerModules.add(Myau.moduleManager.getModule(Telly.class));
         playerModules.add(Myau.moduleManager.getModule(AutoBlockIn.class));
         playerModules.add(Myau.moduleManager.getModule(SpeedMine.class));
         playerModules.add(Myau.moduleManager.getModule(FastPlace.class));
@@ -162,13 +187,14 @@ public class ClickGui extends GuiScreen {
 
     public void initGui() {
         super.initGui();
+        Lang.load();
     }
 
     public void drawScreen(int x, int y, float p) {
         drawRect(0, 0, this.width, this.height, new Color(0, 0, 0, 100).getRGB());
 
-        mc.fontRendererObj.drawStringWithShadow("Myau " + Myau.version, 4, this.height - 3 - mc.fontRendererObj.FONT_HEIGHT * 2, new Color(60, 162, 253).getRGB());
-        mc.fontRendererObj.drawStringWithShadow("dev, ksyz", 4, this.height - 3 - mc.fontRendererObj.FONT_HEIGHT, new Color(60, 162, 253).getRGB());
+        mc.fontRendererObj.drawStringWithShadow("MyauPoorcatgirl " + Myau.version, 4, this.height - 3 - mc.fontRendererObj.FONT_HEIGHT * 2, new Color(60, 162, 253).getRGB());
+        mc.fontRendererObj.drawStringWithShadow("dev, ltmy_233", 4, this.height - 3 - mc.fontRendererObj.FONT_HEIGHT, new Color(60, 162, 253).getRGB());
 
         for (CategoryComponent category : categoryList) {
             category.render(this.fontRendererObj);
@@ -254,6 +280,12 @@ public class ClickGui extends GuiScreen {
 
     public void keyTyped(char typedChar, int key) {
         if (key == 1) {
+            if (BindComponent.consumeEscape(typedChar, key)) {
+                return;
+            }
+            if (KeyPropertyComponent.consumeEscape(typedChar, key)) {
+                return;
+            }
             this.mc.displayGuiScreen(null);
         } else {
             Iterator<CategoryComponent> btnCat = categoryList.iterator();

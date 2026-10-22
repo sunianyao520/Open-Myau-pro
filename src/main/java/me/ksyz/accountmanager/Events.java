@@ -114,7 +114,7 @@ public class Events {
                     }
                 }
             } catch (Exception e) {
-                //
+                // 只是顺手改记录时间，失败不影响流程
             }
         }
     }

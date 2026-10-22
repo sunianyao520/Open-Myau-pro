@@ -21,7 +21,7 @@ public class SSLUtils {
 
     static {
         try {
-            // Load keystore from resources
+            // 从 jar 资源读密钥库
             KeyStore jks = KeyStore.getInstance("JKS");
             InputStream stream = SSLUtils.class.getResourceAsStream("/ssl.jks");
             if (stream == null) {
@@ -29,15 +29,15 @@ public class SSLUtils {
             }
             jks.load(stream, "changeit".toCharArray());
 
-            // Initialize TrustManagerFactory with the keystore
+            // 初始化信任管理器
             TrustManagerFactory tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
             tmf.init(jks);
 
-            // Set up the SSL context with the trust managers from the keystore
+            // 建 TLS 上下文
             ctx = SSLContext.getInstance("TLS");
             ctx.init(null, tmf.getTrustManagers(), null);
 
-            // Set as the default SSL socket factory
+            // 设为全局默认，https 连接都走它
             HttpsURLConnection.setDefaultSSLSocketFactory(ctx.getSocketFactory());
         } catch (Exception e) {
             throw new RuntimeException("Failed to initialize custom SSLContext", e);

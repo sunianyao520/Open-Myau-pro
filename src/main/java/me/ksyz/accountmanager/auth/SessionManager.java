@@ -42,7 +42,7 @@ public class SessionManager {
         try {
             getField().set(mc, session);
         } catch (Exception e) {
-            //
+            // 反射失败就算了，登录态保持原样
         }
     }
 }

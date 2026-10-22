@@ -1,23 +1,21 @@
 package myau.event.events;
 
 /**
- * Simple interface which should be implemented in events that can be cancelled.
+ * 可取消的事件实现这个接口。
  *
  * @author DarkMagician6
  * @since August 27, 2013
  */
 public interface Cancellable {
     /**
-     * Gets the current cancelled state of the event.
-     *
-     * @return True if the event is cancelled.
+     * @return 是否已取消。
      */
     boolean isCancelled();
 
     /**
-     * Sets the cancelled state of the event.
+     * 标记取消，后续监听者能看到。
      *
-     * @param state Whether the event should be cancelled or not.
+     * @param state true 取消，false 放行。
      */
     void setCancelled(boolean state);
 }

@@ -21,7 +21,7 @@ import java.util.ArrayList;
 import java.util.Objects;
 
 public class Myau {
-    public static String clientName = "&7[&cM&6y&ea&au&7]&r ";
+    public static String clientName = "&7[&cM&6y&ea&au&7Poorcatgirl]&r ";
     public static String version;
     public static RotationManager rotationManager;
     public static FloatManager floatManager;
@@ -33,6 +33,7 @@ public class Myau {
     public static TargetManager targetManager;
     public static PropertyManager propertyManager;
     public static ModuleManager moduleManager;
+    public static NotificationManager notificationManager;
     public static CommandManager commandManager;
 
     public Myau() {
@@ -50,6 +51,7 @@ public class Myau {
         targetManager = new TargetManager();
         propertyManager = new PropertyManager();
         moduleManager = new ModuleManager();
+        notificationManager = new NotificationManager();
         commandManager = new CommandManager();
         EventManager.register(rotationManager);
         EventManager.register(floatManager);
@@ -81,10 +83,14 @@ public class Myau {
         moduleManager.modules.put(FastPlace.class, new FastPlace());
         moduleManager.modules.put(Freeze.class, new Freeze());
         moduleManager.modules.put(Fly.class, new Fly());
+        moduleManager.modules.put(AirStall.class, new AirStall());
         moduleManager.modules.put(FullBright.class, new FullBright());
         moduleManager.modules.put(GhostHand.class, new GhostHand());
         moduleManager.modules.put(GuiModule.class, new GuiModule());
         moduleManager.modules.put(HitSelect.class, new HitSelect());
+        moduleManager.modules.put(HitFlick.class, new HitFlick());
+        moduleManager.modules.put(BetterChat.class, new BetterChat());
+        moduleManager.modules.put(Fishcake.class, new Fishcake());
         moduleManager.modules.put(HUD.class, new HUD());
         moduleManager.modules.put(MoreKB.class, new MoreKB());
         moduleManager.modules.put(Indicators.class, new Indicators());
@@ -100,6 +106,21 @@ public class Myau {
         moduleManager.modules.put(LightningTracker.class, new LightningTracker());
         moduleManager.modules.put(LongJump.class, new LongJump());
         moduleManager.modules.put(MCF.class, new MCF());
+        moduleManager.modules.put(Arrows.class, new Arrows());
+        moduleManager.modules.put(BlockESP.class, new BlockESP());
+        moduleManager.modules.put(BlockOverlay.class, new BlockOverlay());
+        moduleManager.modules.put(BreakProgress.class, new BreakProgress());
+        moduleManager.modules.put(DamageTags.class, new DamageTags());
+        moduleManager.modules.put(DamageTint.class, new DamageTint());
+        moduleManager.modules.put(FallView.class, new FallView());
+        moduleManager.modules.put(Freelook.class, new Freelook());
+        moduleManager.modules.put(Holdlook.class, new Holdlook());
+        moduleManager.modules.put(ItemPhysics.class, new ItemPhysics());
+        moduleManager.modules.put(MobESP.class, new MobESP());
+        moduleManager.modules.put(MotionBlur.class, new MotionBlur());
+        moduleManager.modules.put(PotionHUD.class, new PotionHUD());
+        moduleManager.modules.put(Saturation.class, new Saturation());
+        moduleManager.modules.put(TNTTimer.class, new TNTTimer());
         moduleManager.modules.put(NameTags.class, new NameTags());
         moduleManager.modules.put(NickHider.class, new NickHider());
         moduleManager.modules.put(NoFall.class, new NoFall());
@@ -113,6 +134,8 @@ public class Myau {
         moduleManager.modules.put(Refill.class, new Refill());
         moduleManager.modules.put(SafeWalk.class, new SafeWalk());
         moduleManager.modules.put(Scaffold.class, new Scaffold());
+        moduleManager.modules.put(GodBridge.class, new GodBridge());
+        moduleManager.modules.put(Telly.class, new Telly());
         moduleManager.modules.put(AutoBlockIn.class, new AutoBlockIn());
         moduleManager.modules.put(Spammer.class, new Spammer());
         moduleManager.modules.put(Speed.class, new Speed());
@@ -126,6 +149,8 @@ public class Myau {
         moduleManager.modules.put(ViewClip.class, new ViewClip());
         moduleManager.modules.put(Wtap.class, new Wtap());
         moduleManager.modules.put(Xray.class, new Xray());
+        moduleManager.modules.put(HitParticleEffects.class, new HitParticleEffects());
+        moduleManager.modules.put(TeamHealthDisplay.class, new TeamHealthDisplay());
         commandManager.commands.add(new BindCommand());
         commandManager.commands.add(new ConfigCommand());
         commandManager.commands.add(new DenickCommand());

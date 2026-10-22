@@ -5,8 +5,7 @@ import myau.event.types.Priority;
 import java.lang.annotation.*;
 
 /**
- * Marks a method so that the EventManager knows that it should be registered.
- * The priority of the method is also set with this.
+ * 打上它，EventManager 就会登记这个方法收事件；优先级由 value 指定。
  *
  * @author DarkMagician6
  * @see Priority

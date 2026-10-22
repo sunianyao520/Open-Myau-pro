@@ -1,6 +1,8 @@
 package myau.module;
 
 import com.google.gson.JsonObject;
+import myau.Myau;
+import myau.module.modules.HUD;
 import myau.util.KeyBindUtil;
 
 public abstract class Module {
@@ -14,7 +16,7 @@ public abstract class Module {
     protected boolean hidden;
 
     public Module(String name, boolean enabled) {
-        this(name, enabled, false);
+        this(name, enabled, false, "");
     }
 
     public Module(String name, boolean enabled, boolean hidden) {
@@ -75,6 +77,19 @@ public abstract class Module {
         boolean enabled = !this.enabled;
         this.setEnabled(enabled);
         if (this.enabled == enabled) {
+            if (((HUD) Myau.moduleManager.modules.get(HUD.class)).toggleSound.getValue()) {
+                Myau.moduleManager.playSound();
+            }
+
+            try {
+                if (Myau.notificationManager != null) {
+                    String action = this.enabled ? "was toggled successfully" : "was untoggled successfully";
+                    int color = this.enabled ? 0x00FF00 : 0xFF0000;
+                    Myau.notificationManager.add(this.getName() + " " + action, color);
+                }
+            } catch (Exception ignored) {
+            }
+
             return true;
         } else {
             return false;

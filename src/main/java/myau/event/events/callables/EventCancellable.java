@@ -4,7 +4,7 @@ import myau.event.events.Cancellable;
 import myau.event.events.Event;
 
 /**
- * Abstract example implementation of the Cancellable interface.
+ * {@link Cancellable} 的抽象实现，可取消的事件继承它即可。
  *
  * @author DarkMagician6
  * @since August 27, 2013

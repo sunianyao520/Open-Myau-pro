@@ -150,6 +150,7 @@ public class RenderUtil {
             return;
         }
         RenderUtil.setColor(color);
+        GL11.glDisable(GL11.GL_POLYGON_SMOOTH);
         GL11.glBegin(GL11.GL_POLYGON);
         GL11.glVertex2f(x1, y1);
         GL11.glVertex2f(x1, y2);
@@ -179,7 +180,7 @@ public class RenderUtil {
     }
 
     public static void drawOutlineRect(float x1, float y1, float x2, float y2, float lineWidth, int backgroundColor, int lineColor) {
-        RenderUtil.drawRect(0.0f, 0.0f, x2, 27.0f, backgroundColor);
+        RenderUtil.drawRect(x1, y1, x2, y2, backgroundColor);
         if (lineColor == 0) {
             return;
         }
@@ -217,6 +218,7 @@ public class RenderUtil {
     }
 
     public static void drawLine3D(Vec3 start, double endX, double endY, double endZ, float red, float green, float blue, float alpha, float lineWidth) {
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_LINE_BIT | GL11.GL_COLOR_BUFFER_BIT);
         GlStateManager.pushMatrix();
         GlStateManager.color(red, green, blue, alpha);
         boolean bl = RenderUtil.mc.gameSettings.viewBobbing;
@@ -234,6 +236,7 @@ public class RenderUtil {
         GL11.glLineWidth(2.0f);
         GlStateManager.resetColor();
         GlStateManager.popMatrix();
+        GL11.glPopAttrib();
     }
 
     public static void drawArrow(float centerX, float centerY, float angle, float length, float lineWidth, int color) {
@@ -557,6 +560,111 @@ public class RenderUtil {
             this.put(51, new EnchantmentData("Inf", 1));
             this.put(61, new EnchantmentData("LoS", 3));
             this.put(62, new EnchantmentData("Lu", 3));
+        }
+    }
+
+    public static void drawRoundedRect(double x, double y, double width, double height, double radius, int color, boolean roundTopLeft, boolean roundTopRight, boolean roundBottomLeft, boolean roundBottomRight) {
+        if (width <= 0.0D || height <= 0.0D || (color >>> 24) == 0) return;
+
+        radius = Math.max(0.0D, Math.min(radius, Math.min(width, height) / 2.0D));
+        if (radius <= 0.0D || !(roundTopLeft || roundTopRight || roundBottomLeft || roundBottomRight)) {
+            drawRect((float) x, (float) y, (float) (x + width), (float) (y + height), color);
+            return;
+        }
+
+        enableRenderState();
+        GL11.glDisable(GL11.GL_POLYGON_SMOOTH);
+        setColor(color);
+
+        double right = x + width;
+        double bottom = y + height;
+        int segs = Math.max(10, (int) Math.ceil(radius * 4.0D));
+
+        GL11.glBegin(GL11.GL_TRIANGLE_FAN);
+        GL11.glVertex2d(x + width * 0.5D, y + height * 0.5D);
+
+        if (roundTopLeft) cornerArc(x + radius, y + radius, radius, 180.0D, 270.0D, segs);
+        else GL11.glVertex2d(x, y);
+
+        if (roundTopRight) cornerArc(right - radius, y + radius, radius, 270.0D, 360.0D, segs);
+        else GL11.glVertex2d(right, y);
+
+        if (roundBottomRight) cornerArc(right - radius, bottom - radius, radius, 0.0D, 90.0D, segs);
+        else GL11.glVertex2d(right, bottom);
+
+        if (roundBottomLeft) cornerArc(x + radius, bottom - radius, radius, 90.0D, 180.0D, segs);
+        else GL11.glVertex2d(x, bottom);
+
+        if (roundTopLeft) GL11.glVertex2d(x, y + radius);
+        else GL11.glVertex2d(x, y);
+
+        GL11.glEnd();
+        disableRenderState();
+    }
+
+    public static void drawRoundedRect(float x, float y, float width, float height, float radius, int color, boolean roundTopLeft, boolean roundTopRight, boolean roundBottomLeft, boolean roundBottomRight) {
+        drawRoundedRect((double) x, (double) y, (double) width, (double) height, (double) radius, color, roundTopLeft, roundTopRight, roundBottomLeft, roundBottomRight);
+    }
+
+    public static void drawRoundedRect(float x, float y, float width, float height, float radius, int color) {
+        drawRoundedRect(x, y, width, height, radius, color, true, true, true, true);
+    }
+
+    public static void drawRoundedRectOutline(float x, float y, float width, float height, float radius, float lineWidth, int color, boolean topLeft, boolean topRight, boolean bottomLeft, boolean bottomRight) {
+        radius = Math.min(radius, Math.min(width, height) / 2.0f);
+        float alpha = (float) (color >> 24 & 255) / 255.0F;
+        float r = (float) (color >> 16 & 255) / 255.0F;
+        float g = (float) (color >> 8 & 255) / 255.0F;
+        float b = (float) (color & 255) / 255.0F;
+        GlStateManager.enableBlend();
+        GlStateManager.disableTexture2D();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GlStateManager.color(r, g, b, alpha);
+        GL11.glLineWidth(lineWidth);
+        GL11.glEnable(GL11.GL_LINE_SMOOTH);
+        GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
+        GL11.glBegin(GL11.GL_LINE_LOOP);
+
+        if (topLeft) {
+            for (int i = 180; i <= 270; i += 3) {
+                double rad = Math.toRadians(i);
+                GL11.glVertex2d(x + radius + Math.cos(rad) * radius, y + radius + Math.sin(rad) * radius);
+            }
+        } else { GL11.glVertex2f(x, y); }
+
+        if (topRight) {
+            for (int i = 270; i <= 360; i += 3) {
+                double rad = Math.toRadians(i);
+                GL11.glVertex2d(x + width - radius + Math.cos(rad) * radius, y + radius + Math.sin(rad) * radius);
+            }
+        } else { GL11.glVertex2f(x + width, y); }
+
+        if (bottomRight) {
+            for (int i = 0; i <= 90; i += 3) {
+                double rad = Math.toRadians(i);
+                GL11.glVertex2d(x + width - radius + Math.cos(rad) * radius, y + height - radius + Math.sin(rad) * radius);
+            }
+        } else { GL11.glVertex2f(x + width, y + height); }
+
+        if (bottomLeft) {
+            for (int i = 90; i <= 180; i += 3) {
+                double rad = Math.toRadians(i);
+                GL11.glVertex2d(x + radius + Math.cos(rad) * radius, y + height - radius + Math.sin(rad) * radius);
+            }
+        } else { GL11.glVertex2f(x, y + height); }
+
+        GL11.glEnd();
+        GL11.glDisable(GL11.GL_LINE_SMOOTH);
+        GL11.glLineWidth(1.0f);
+        GlStateManager.enableTexture2D();
+        GlStateManager.disableBlend();
+        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    private static void cornerArc(double cx, double cy, double radius, double start, double end, int segs) {
+        for (int i = 0; i <= segs; i++) {
+            double angle = Math.toRadians(start + (end - start) * i / segs);
+            GL11.glVertex2d(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
         }
     }
 }

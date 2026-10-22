@@ -1,9 +1,8 @@
 package myau.event.events;
 
 /**
- * The most basic form of an stoppable Event.
- * Stoppable events are called seperate from other events and the calling of methods is stopped
- * as soon as the EventStoppable is stopped.
+ * 可叫停的事件基类。
+ * 有人调 stop() 后，后面的监听者不再被调用。
  *
  * @author DarkMagician6
  * @since 26-9-13
@@ -12,22 +11,20 @@ public abstract class EventStoppable implements Event {
     private boolean stopped;
 
     /**
-     * No need for the constructor to be public.
+     * 只给子类用。
      */
     protected EventStoppable() {
     }
 
     /**
-     * Sets the stopped state to true.
+     * 叫停，后续监听者不再收到。
      */
     public void stop() {
         stopped = true;
     }
 
     /**
-     * Checks the stopped boolean.
-     *
-     * @return True if the EventStoppable is stopped.
+     * @return 是否已停止。
      */
     public boolean isStopped() {
         return stopped;
