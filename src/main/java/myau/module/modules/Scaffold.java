@@ -62,20 +62,7 @@ public class Scaffold extends Module {
     private boolean shouldKeepY = false;
     private boolean towering = false;
     private EnumFacing targetFacing = null;
-    /** LEGIT 模式本 tick 是否需要放置（非地面/跳跃/边缘），由 onUpdate 每 tick 更新 */
-    private boolean legitNeedPlace = false;
-
-    // --- 反 Polar：旋转平滑插值 ---
-    private float interpolatedYaw = -180.0F;
-    private float interpolatedPitch = 0.0F;
-    private float rotationSpeed = 0.35F;
-
-    // --- 反 Polar：拟人化放置反应延迟 ---
-    private int placeDelay = 0;
-    private static final int MIN_PLACE_DELAY = 2;
-    private static final int MAX_PLACE_DELAY = 3;
-
-    public final ModeProperty rotationMode = new ModeProperty("rotations", 2, new String[]{"NONE", "DEFAULT", "BACKWARDS", "SIDEWAYS", "LEGIT"});
+    public final ModeProperty rotationMode = new ModeProperty("rotations", 2, new String[]{"NONE", "DEFAULT", "BACKWARDS", "SIDEWAYS"});
     public final ModeProperty moveFix = new ModeProperty("move-fix", 1, new String[]{"NONE", "SILENT"});
     public final ModeProperty sprintMode = new ModeProperty("sprint", 0, new String[]{"NONE", "VANILLA"});
     public final PercentProperty groundMotion = new PercentProperty("ground-motion", 100);
@@ -94,13 +81,10 @@ public class Scaffold extends Module {
     private boolean shouldStopSprint() {
         if (this.isTowering()) {
             return false;
+        } else {
+            boolean stage = this.keepY.getValue() == 1 || this.keepY.getValue() == 2;
+            return (!stage || this.stage <= 0) && this.sprintMode.getValue() == 0;
         }
-        // LEGIT 平地不强制停冲刺（模拟真人走路习惯，反 Polar 的静默急停检测）
-        if (this.rotationMode.getValue() == 4 && !this.legitNeedPlace) {
-            return false;
-        }
-        boolean stage = this.keepY.getValue() == 1 || this.keepY.getValue() == 2;
-        return (!stage || this.stage <= 0) && this.sprintMode.getValue() == 0;
     }
 
     private boolean canPlace() {
@@ -244,43 +228,6 @@ public class Scaffold extends Module {
         return absYaw > 20.0F && absYaw < 70.0F;
     }
 
-    /**
-     * 判断玩家是否接近"真正会导致踩空"的边缘。
-     * 沿移动方向（无速度时按朝向）检查前方 0.6 格下方是否为可替换方块。
-     * 平地行走时前方仍有方块，不会误触发；只有真正走到边缘即将踩空时才返回 true。
-     */
-    private boolean isAtEdge() {
-        if (!mc.thePlayer.onGround) {
-            return false;
-        }
-        double motionX = mc.thePlayer.motionX;
-        double motionZ = mc.thePlayer.motionZ;
-        double speed = Math.sqrt(motionX * motionX + motionZ * motionZ);
-
-        double dirX;
-        double dirZ;
-        if (speed > 0.05) {
-            dirX = motionX / speed;
-            dirZ = motionZ / speed;
-        } else {
-            double rad = Math.toRadians(mc.thePlayer.rotationYaw);
-            dirX = -Math.sin(rad);
-            dirZ = Math.cos(rad);
-        }
-
-        double checkX = mc.thePlayer.posX + dirX * 0.6;
-        double checkZ = mc.thePlayer.posZ + dirZ * 0.6;
-        int bx = MathHelper.floor_double(checkX);
-        int by = MathHelper.floor_double(mc.thePlayer.posY) - 1;
-        int bz = MathHelper.floor_double(checkZ);
-        BlockPos forwardBlock = new BlockPos(bx, by, bz);
-        return BlockUtil.isReplaceable(forwardBlock);
-    }
-
-    private float getJitter(float range) {
-        return RandomUtil.nextFloat(-range, range);
-    }
-
     private boolean isTowering() {
         if (mc.thePlayer.onGround && MoveUtil.isForwardPressed() && !PlayerUtil.isAirAbove()) {
             boolean keepY = this.keepY.getValue() == 3;
@@ -347,20 +294,6 @@ public class Scaffold extends Module {
                 float diagonalYaw = this.isDiagonal(currentYaw)
                         ? yawDiffTo180
                         : RotationUtil.wrapAngleDiff(currentYaw - 135.0F * ((currentYaw + 180.0F) % 90.0F < 45.0F ? 1.0F : -1.0F), event.getYaw());
-
-                // --- LEGIT 模式状态：本 tick 是否需要放置 ---
-                boolean legitNeedPlace = this.rotationMode.getValue() == 4
-                        && (!mc.thePlayer.onGround || mc.gameSettings.keyBindJump.isKeyDown() || this.isAtEdge());
-                this.legitNeedPlace = legitNeedPlace;
-
-                // LEGIT 且不需要放置：强制复位，防止残留 yaw/pitch 被发包或 SafeWalk 被打断
-                if (this.rotationMode.getValue() == 4 && !legitNeedPlace) {
-                    this.canRotate = false;
-                    this.yaw = event.getYaw();
-                    this.pitch = event.getPitch();
-                    this.placeDelay = 0; // 重置反应延迟，回到边缘时重新开始周期
-                }
-
                 if (!this.canRotate) {
                     switch (this.rotationMode.getValue()) {
                         case 1:
@@ -386,21 +319,6 @@ public class Scaffold extends Module {
                             } else {
                                 this.yaw = RotationUtil.quantizeAngle(diagonalYaw);
                             }
-                            break;
-                        case 4: // LEGIT
-                            if (legitNeedPlace) {
-                                // 不加 Yaw 随机，防止移动乱飘
-                                this.yaw = RotationUtil.quantizeAngle(yawDiffTo180);
-
-                                if (!mc.thePlayer.onGround || mc.gameSettings.keyBindJump.isKeyDown()) {
-                                    this.pitch = RotationUtil.quantizeAngle(85.0F);
-                                } else {
-                                    this.pitch = RotationUtil.quantizeAngle(65.0F);
-                                }
-                                // 抖动只作用于 Pitch
-                                this.pitch += this.getJitter(1.0F);
-                            }
-                            break;
                     }
                 }
                 BlockData blockData = this.getBlockData();
@@ -456,12 +374,9 @@ public class Scaffold extends Module {
                         }
                     }
                     if (bestYaw != -180.0F || bestPitch != 0.0F) {
-                        // 如果是 LEGIT 模式，且不在边缘/空中，就不要让底层射线覆盖视角
-                        if (this.rotationMode.getValue() != 4 || legitNeedPlace) {
-                            this.yaw = bestYaw;
-                            this.pitch = bestPitch;
-                            this.canRotate = true;
-                        }
+                        this.yaw = bestYaw;
+                        this.pitch = bestPitch;
+                        this.canRotate = true;
                     }
                 }
                 if (this.canRotate && MoveUtil.isForwardPressed() && Math.abs(MathHelper.wrapAngleTo180_float(yawDiffTo180 - this.yaw)) < 90.0F) {
@@ -473,21 +388,6 @@ public class Scaffold extends Module {
                             this.yaw = RotationUtil.quantizeAngle(diagonalYaw);
                     }
                 }
-
-                // --- 反 Polar：旋转平滑插值（在目标 this.yaw/this.pitch 确定后） ---
-                if (this.rotationMode.getValue() == 4 && legitNeedPlace) {
-                    // 平滑插值：向目标角度靠近
-                    this.interpolatedYaw = RotationUtil.wrapAngleDiff(
-                            this.interpolatedYaw + (this.yaw - this.interpolatedYaw) * this.rotationSpeed,
-                            this.interpolatedYaw
-                    );
-                    this.interpolatedPitch += (this.pitch - this.interpolatedPitch) * this.rotationSpeed;
-                } else if (this.rotationMode.getValue() == 4) {
-                    // 平地不需要放置时，插值器跟随真实视角，防止残留
-                    this.interpolatedYaw = event.getYaw();
-                    this.interpolatedPitch = event.getPitch();
-                }
-
                 if (this.rotationMode.getValue() != 0) {
                     float targetYaw = this.yaw;
                     float targetPitch = this.pitch;
@@ -507,63 +407,42 @@ public class Scaffold extends Module {
                         this.rotationTick = 3;
                         this.towering = true;
                     }
-                    // LEGIT 且不需要放置：完全跳过发包，避免残留角度拉视角 / 破坏 SafeWalk
-                    boolean skipLegit = this.rotationMode.getValue() == 4 && !this.legitNeedPlace;
-                    if (!skipLegit) {
-                        // LEGIT 模式使用插值后的角度发包，其他模式保持原样
-                        float finalYaw = (this.rotationMode.getValue() == 4) ? this.interpolatedYaw : targetYaw;
-                        float finalPitch = (this.rotationMode.getValue() == 4) ? this.interpolatedPitch : targetPitch;
-                        event.setRotation(finalYaw, finalPitch, 3);
-                        if (this.moveFix.getValue() == 1) {
-                            event.setPervRotation(finalYaw, 3);
-                        }
+                    event.setRotation(targetYaw, targetPitch, 3);
+                    if (this.moveFix.getValue() == 1) {
+                        event.setPervRotation(targetYaw, 3);
                     }
                 }
                 if (blockData != null && hitVec != null && this.rotationTick <= 0) {
-                    // --- 反 Polar：拟人化放置反应延迟 ---
-                    boolean skipPlace = false;
-                    if (this.rotationMode.getValue() == 4) {
-                        if (this.placeDelay <= 0) {
-                            this.placeDelay = MIN_PLACE_DELAY + (int) (Math.random() * (MAX_PLACE_DELAY - MIN_PLACE_DELAY + 1));
-                        }
-                        this.placeDelay--;
-                        if (this.placeDelay > 0) {
-                            // 延迟期间跳过放置，但不影响后续 targetFacing/keepY 逻辑
-                            skipPlace = true;
-                        }
-                    }
-                    if (!skipPlace) {
-                        this.place(blockData.blockPos(), blockData.facing(), hitVec);
-                        if (this.multiplace.getValue()) {
-                            for (int i = 0; i < 3; i++) {
-                                blockData = this.getBlockData();
-                                if (blockData == null) {
+                    this.place(blockData.blockPos(), blockData.facing(), hitVec);
+                    if (this.multiplace.getValue()) {
+                        for (int i = 0; i < 3; i++) {
+                            blockData = this.getBlockData();
+                            if (blockData == null) {
+                                break;
+                            }
+                            MovingObjectPosition mop = RotationUtil.rayTrace(this.yaw, this.pitch, mc.playerController.getBlockReachDistance(), 1.0F);
+                            if (mop != null
+                                    && mop.typeOfHit == MovingObjectType.BLOCK
+                                    && mop.getBlockPos().equals(blockData.blockPos())
+                                    && mop.sideHit == blockData.facing()) {
+                                this.place(blockData.blockPos(), blockData.facing(), mop.hitVec);
+                            } else {
+                                hitVec = BlockUtil.getClickVec(blockData.blockPos(), blockData.facing());
+                                double dx = hitVec.xCoord - mc.thePlayer.posX;
+                                double dy = hitVec.yCoord - mc.thePlayer.posY - (double) mc.thePlayer.getEyeHeight();
+                                double dz = hitVec.zCoord - mc.thePlayer.posZ;
+                                float[] rotations = RotationUtil.getRotationsTo(dx, dy, dz, event.getYaw(), event.getPitch());
+                                if (!(Math.abs(rotations[0] - this.yaw) < 120.0F) || !(Math.abs(rotations[1] - this.pitch) < 60.0F)) {
                                     break;
                                 }
-                                MovingObjectPosition mop = RotationUtil.rayTrace(this.yaw, this.pitch, mc.playerController.getBlockReachDistance(), 1.0F);
-                                if (mop != null
-                                        && mop.typeOfHit == MovingObjectType.BLOCK
-                                        && mop.getBlockPos().equals(blockData.blockPos())
-                                        && mop.sideHit == blockData.facing()) {
-                                    this.place(blockData.blockPos(), blockData.facing(), mop.hitVec);
-                                } else {
-                                    hitVec = BlockUtil.getClickVec(blockData.blockPos(), blockData.facing());
-                                    double dx = hitVec.xCoord - mc.thePlayer.posX;
-                                    double dy = hitVec.yCoord - mc.thePlayer.posY - (double) mc.thePlayer.getEyeHeight();
-                                    double dz = hitVec.zCoord - mc.thePlayer.posZ;
-                                    float[] rotations = RotationUtil.getRotationsTo(dx, dy, dz, event.getYaw(), event.getPitch());
-                                    if (!(Math.abs(rotations[0] - this.yaw) < 120.0F) || !(Math.abs(rotations[1] - this.pitch) < 60.0F)) {
-                                        break;
-                                    }
-                                    mop = RotationUtil.rayTrace(rotations[0], rotations[1], mc.playerController.getBlockReachDistance(), 1.0F);
-                                    if (mop == null
-                                            || mop.typeOfHit != MovingObjectType.BLOCK
-                                            || !mop.getBlockPos().equals(blockData.blockPos())
-                                            || mop.sideHit != blockData.facing()) {
-                                        break;
-                                    }
-                                    this.place(blockData.blockPos(), blockData.facing(), mop.hitVec);
+                                mop = RotationUtil.rayTrace(rotations[0], rotations[1], mc.playerController.getBlockReachDistance(), 1.0F);
+                                if (mop == null
+                                        || mop.typeOfHit != MovingObjectType.BLOCK
+                                        || !mop.getBlockPos().equals(blockData.blockPos())
+                                        || mop.sideHit != blockData.facing()) {
+                                    break;
                                 }
+                                this.place(blockData.blockPos(), blockData.facing(), mop.hitVec);
                             }
                         }
                     }
@@ -859,10 +738,6 @@ public class Scaffold extends Module {
         this.towerTick = 0;
         this.towerDelay = 0;
         this.towering = false;
-        this.legitNeedPlace = false;
-        this.interpolatedYaw = -180.0F;
-        this.interpolatedPitch = 0.0F;
-        this.placeDelay = 0;
     }
 
     @Override

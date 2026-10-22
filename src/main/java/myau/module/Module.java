@@ -1,11 +1,11 @@
 package myau.module;
 
-import myau.Myau;
-import myau.module.modules.HUD;
+import com.google.gson.JsonObject;
 import myau.util.KeyBindUtil;
 
 public abstract class Module {
     protected final String name;
+    protected final String description;
     protected final boolean defaultEnabled;
     protected final int defaultKey;
     protected final boolean defaultHidden;
@@ -18,7 +18,12 @@ public abstract class Module {
     }
 
     public Module(String name, boolean enabled, boolean hidden) {
+        this(name, enabled, hidden, "");
+    }
+
+    public Module(String name, boolean enabled, boolean hidden, String description) {
         this.name = name;
+        this.description = description;
         this.enabled = this.defaultEnabled = enabled;
         this.key = this.defaultKey = 0;
         this.hidden = this.defaultHidden = hidden;
@@ -26,6 +31,10 @@ public abstract class Module {
 
     public String getName() {
         return this.name;
+    }
+
+    public String getDescription() {
+        return this.description;
     }
 
     public String formatModule() {
@@ -39,6 +48,12 @@ public abstract class Module {
 
     public String[] getSuffix() {
         return new String[0];
+    }
+
+    public void writeConfig(JsonObject object) {
+    }
+
+    public void readConfig(JsonObject object) {
     }
 
     public boolean isEnabled() {
@@ -60,9 +75,6 @@ public abstract class Module {
         boolean enabled = !this.enabled;
         this.setEnabled(enabled);
         if (this.enabled == enabled) {
-            if (((HUD) Myau.moduleManager.modules.get(HUD.class)).toggleSound.getValue()) {
-                Myau.moduleManager.playSound();
-            }
             return true;
         } else {
             return false;

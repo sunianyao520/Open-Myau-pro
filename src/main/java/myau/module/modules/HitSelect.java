@@ -103,23 +103,23 @@ public class HitSelect extends Module {
     }
 
     private boolean prioritizeSecondHit(EntityLivingBase player, EntityLivingBase target) {
-        // If target is already hurt, allow the hit
+        // 对方硬直中，放行
         if (target.hurtTime != 0) {
             return true;
         }
 
-        // If player hasn't recovered from hurt time, allow the hit
+        // 自己还在受击硬直，放行
         if (player.hurtTime <= player.maxHurtTime - 1) {
             return true;
         }
 
-        // If too close, allow the hit
+        // 距离太近不拦
         double dist = player.getDistanceToEntity(target);
         if (dist < 2.5) {
             return true;
         }
 
-        // If not moving towards each other, allow the hit
+        // 对方没朝我走，放行
         if (!this.isMovingTowards(target, player, 60.0)) {
             return true;
         }
@@ -128,49 +128,49 @@ public class HitSelect extends Module {
             return true;
         }
 
-        // Block the hit and fix motion
+        // 拦下并修正位移
         this.fixMotion();
         return false;
     }
 
     private boolean prioritizeCriticalHits(EntityLivingBase player) {
-        // If on ground, allow the hit
+        // 在地上没有暴击，放行
         if (player.onGround) {
             return true;
         }
 
-        // If hurt, allow the hit
+        // 受击硬直中，放行
         if (player.hurtTime != 0) {
             return true;
         }
 
-        // If falling, allow the hit (for crits)
+        // 下落中，满足暴击条件，放行
         if (player.fallDistance > 0.0f) {
             return true;
         }
 
-        // Block the hit and fix motion
+        // 其余情况拦下并修正位移
         this.fixMotion();
         return false;
     }
 
     private boolean prioritizeWTapHits(EntityLivingBase player, boolean sprinting) {
-        // If against wall, allow the hit
+        // 撞墙位移出不去，放行
         if (player.isCollidedHorizontally) {
             return true;
         }
 
-        // If not moving forward, allow the hit
+        // 没按前进，放行
         if (!mc.gameSettings.keyBindForward.isKeyDown()) {
             return true;
         }
 
-        // If already sprinting, allow the hit
+        // 正在疾跑，放行
         if (sprinting) {
             return true;
         }
 
-        // Block the hit and fix motion
+        // 拦下并修正位移
         this.fixMotion();
         return false;
     }
@@ -186,10 +186,10 @@ public class HitSelect extends Module {
         }
 
         try {
-            // Save the current slowdown value
+            // 记下原减速值，稍后还原
             this.savedSlowdown = keepSprint.slowdown.getValue().doubleValue();
             
-            // Enable KeepSprint and set slowdown to 0
+            // 打开 KeepSprint 并把减速归零，被拦下也不掉速
             if (!keepSprint.isEnabled()) {
                 keepSprint.toggle();
             }
@@ -212,10 +212,10 @@ public class HitSelect extends Module {
         }
 
         try {
-            // Restore the original slowdown value
+            // 还原减速值
             keepSprint.slowdown.setValue((int) this.savedSlowdown);
             
-            // Disable KeepSprint if we enabled it
+            // 刚才顺手开的就关掉
             if (keepSprint.isEnabled()) {
                 keepSprint.toggle();
             }
@@ -232,38 +232,37 @@ public class HitSelect extends Module {
         Vec3 lastPos = new Vec3(source.lastTickPosX, source.lastTickPosY, source.lastTickPosZ);
         Vec3 targetPos = target.getPositionVector();
 
-        // Calculate movement vector
+        // 位置差 = 实际走的方向
         double mx = currentPos.xCoord - lastPos.xCoord;
         double mz = currentPos.zCoord - lastPos.zCoord;
         double movementLength = Math.sqrt(mx * mx + mz * mz);
 
-        // If not moving, return false
+        // 没动，方向无意义
         if (movementLength == 0.0) {
             return false;
         }
 
-        // Normalize movement vector
+        // 归一化，只看方向
         mx /= movementLength;
         mz /= movementLength;
 
-        // Calculate vector to target
+        // 指向对方的向量
         double tx = targetPos.xCoord - currentPos.xCoord;
         double tz = targetPos.zCoord - currentPos.zCoord;
         double targetLength = Math.sqrt(tx * tx + tz * tz);
 
-        // If target is at same position, return false
+        // 同点，没有夹角
         if (targetLength == 0.0) {
             return false;
         }
 
-        // Normalize target vector
         tx /= targetLength;
         tz /= targetLength;
 
-        // Calculate dot product (cosine of angle between vectors)
+        // 点乘 = 夹角余弦
         double dotProduct = mx * tx + mz * tz;
 
-        // Check if angle is within threshold
+        // 夹角在阈值内算朝对方走
         return dotProduct >= Math.cos(Math.toRadians(maxAngle));
     }
 
