@@ -32,9 +32,27 @@ jobs:
           gradle-version: 8.3
 
       - name: Build
-        run: ./gradlew build -x test -x detekt -x detektMain -x detektTest --no-daemon --stacktrace
+        run: |
+          set +e
+          ./gradlew build -x test -x detekt -x detektMain -x detektTest --no-daemon --console=plain 2>&1 | tee gradle-full.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ]; then
+            echo "=================== 失败摘要开始 ==================="
+            grep -n -m 1 -A 30 "What went wrong" gradle-full.log
+            echo "=================== 失败摘要结束 ==================="
+            grep -n -m 20 -E "^e: |error: |Could not (resolve|find)|Execution failed for task" gradle-full.log | tail -n 20
+          fi
+          exit $rc
         env:
           CI: true
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-log
+          path: gradle-full.log
+          if-no-files-found: ignore
 
       - name: Show artifacts
         run: ls -l build/libs
