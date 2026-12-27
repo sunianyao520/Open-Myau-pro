@@ -22,7 +22,7 @@ import com.mojang.blaze3d.systems.RenderSystem
 import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.event.Listenable
 import net.ccbluex.liquidbounce.mcef.MCEF
-import net.ccbluex.liquidbounce.mcef.MCEFDownloader
+import net.ccbluex.liquidbounce.mcef.MCEFResourceManager
 import net.ccbluex.liquidbounce.mcef.MCEFDownloaderMenu
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.ccbluex.liquidbounce.utils.client.mc
@@ -56,7 +56,7 @@ class JcefBrowser : IBrowser, Listenable {
                 userAgent = HttpClient.DEFAULT_AGENT
             }
 
-            val downloader = MCEFDownloader.newDownloader()
+            val downloader = MCEFResourceManager.newResourceManager()
             if (downloader.requiresDownload(librariesFolder)) {
                 thread(name = "mcef-downloader") {
                     downloader.downloadJcef(librariesFolder)
